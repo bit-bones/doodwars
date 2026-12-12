@@ -146,7 +146,6 @@ M.mouseMap = {
                 end
                 g.input.leftClickDown = false
                 g.input.selectionBox = {}
-                -- graphics.getinfoBarLayout(g)
             end
         end,
     },
@@ -217,7 +216,6 @@ M.mouseMap = {
         released = function (x, y, g)
             g.input.middleMouseDown = false
             M.setCursor("arrow")
-
         end,
     },
 --==================================================--

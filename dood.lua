@@ -1,12 +1,5 @@
 local anim8 = require("libs/anim8")
 
--- local function insideRectangle(x, y, rectangle)
---     if rectangle == nil then
---         return false
---     end
---     return x > rectangle.x and x < rectangle.x + rectangle.w and y > rectangle.y and y < rectangle.y + rectangle.h
--- end
-
 love.graphics.setDefaultFilter("nearest", "nearest")
 
 --animations
@@ -94,19 +87,6 @@ M.DEFAULTS = {
     RESCUE_RATE = 5,
     SAFE_RESCUE_DISTANCE = 500,
 }
-
--- function M.getHoveredDood(x, y, g)
---     g.input.hoveringAny = false
---     local frontDepth = -math.huge
---     for _, d in ipairs(g.doods) do
---         d.hovered = (insideRectangle(g.input.mouseWorldX, g.input.mouseWorldY, d.box) and d.sortY and d.sortY > frontDepth)
---         if d.hovered then
---             g.input.hoveringAny = true
---             g.input.hoveredDood = d
---             frontDepth = d.sortY
---         end
---     end
--- end
 
 function M.getNavigationClearance(color, scale)
     local spriteW = doodAnimations[color].idle.down:getDimensions()

@@ -193,21 +193,19 @@ function M.printC(text, rectangle, textH)
     love.graphics.printf(text, rectangle.x, textY, rectangle.w, "center")
 end
 
-local function getDimensionsFromTable(rectangle)
-    return rectangle.x, rectangle.y, rectangle.w, rectangle.h
-end
-
 function M.setScissor(x, y, w, h)
     if type(x) == "table" then
-        x, y, w, h = getDimensionsFromTable(x)
+        local rectangle = x
+        x, y, w, h = rectangle.x, rectangle.y, rectangle.w, rectangle.h
     end
     love.graphics.setScissor(x, y, w, h)
 end
 
 function M.rectangle(mode, x, y, w, h, rx, ry, segments)
     if type(x) == "table" then
+        local rectangle = x
         rx, ry, segments = y, w, h
-        x, y, w, h = getDimensionsFromTable(x)
+        x, y, w, h = rectangle.x, rectangle.y, rectangle.w, rectangle.h
     end
     love.graphics.rectangle(mode, x, y, w, h, rx, ry, segments)
 end
