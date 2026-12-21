@@ -4,7 +4,7 @@ love.graphics.setDefaultFilter("nearest", "nearest")
 
 --animations
 local animationConfigs = {
-    colors = {"Blue", "Red", "Green", "Yellow"},
+    colors = {"Blue", "Red", "Green", "Yellow", "Neutral"},
 
     states = {
         idle = {
@@ -30,7 +30,7 @@ local animationConfigs = {
     },
 }
 
-local doodAnimations = {Blue = {}, Red = {}, Green = {}, Yellow = {}}
+local doodAnimations = {Blue = {}, Red = {}, Green = {}, Yellow = {}, Neutral = {}}
 
 local COLLISION_RADIUS_RATIO = 0.1
 local NAVIGATION_MARGIN = 2
