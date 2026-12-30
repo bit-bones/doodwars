@@ -147,6 +147,7 @@ function menu:init()
                         {label = "Red", doodIds = {}},
                         {label = "Green", doodIds = {}},
                         {label = "Yellow", doodIds = {}},
+                        {label = "Neutral", doodIds = {}},
                     },
                 }
             end

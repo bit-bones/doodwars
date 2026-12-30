@@ -38,7 +38,9 @@ M.keymap = {
             elseif love.keyboard.isDown("y") then
                 color = "Yellow"
                 colorId = 4
-            -- elseif love.keyboard.isDown("n") then c = "neutral"
+            elseif love.keyboard.isDown("n") then
+                color = "Neutral"
+                colorId = 5
             end
             if color then
                 if g.gamemode == "Sandbox" then
