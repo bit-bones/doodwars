@@ -4,12 +4,17 @@ local Gamestate = require "libs/hump/gamestate"
 local cam = require "libs/hump/camera"
 local sti = require "libs/sti"
 local pathfun = require("libs/pathfun")
-local ui      = require("ui")
+local ui = require("ui")
 
-local dood = require("dood")
-local shrineRegistry = require("shrine")
-local keyboard = require("keyboard")
-local mouse = require("mouse")
+local drawTileRegion = require "rendering/tile-region"
+local shrineLoader = require "world/shrines"
+local props = require "world/props"
+local boundary = require "world/boundary"
+
+local dood = require "dood"
+local shrineRegistry = require "shrine"
+local keyboard = require "keyboard"
+local mouse = require "mouse"
 
 local graphics = require "graphics"
 local screen = graphics.screen
@@ -50,111 +55,13 @@ function game:enter(previous, settings)
 
     local map = self.data.map
     map:box2d_init(self.data.world)
-    local body = love.physics.newBody(self.data.world, 0, 0, "static")
-    body:setAwake(false)
 
-    local rightX = 0 + map.width * map.tilewidth
-    local bottomY = 0 + map.height * map.tileheight
-    self.data.boundary = {
-        rightX = rightX,
-        bottomY = bottomY,
-        top = love.physics.newFixture(body, love.physics.newEdgeShape(0, 0, rightX, 0)),
-        bottom = love.physics.newFixture(body, love.physics.newEdgeShape(0, bottomY, rightX, bottomY)),
-        left = love.physics.newFixture(body, love.physics.newEdgeShape(0, 0, 0, bottomY)),
-        right = love.physics.newFixture(body, love.physics.newEdgeShape(rightX, 0, rightX, bottomY)),
-    }
+    self.data.boundary = boundary(map, self.data.world)
+    self.data.props = props(map)
 
-    local propLayer = map.layers["depth-objects"]
-    if propLayer then
-        for _, prop in ipairs(propLayer.objects) do
-            if prop.type == "trees" then
-                local x = propLayer.x + prop.x
-                local y = propLayer.y + prop.y
-
-                table.insert(self.data.props, {
-                    x = x,
-                    y = y,
-                    tileX = math.floor(x / map.tilewidth) + 1,
-                    tileY = math.floor(y / map.tileheight) + 1,
-                })
-            else
-                print("prop has no type")
-            end
-        end
-    end
-
-    local markerLayer = map.layers["objective-markers"]
-    if markerLayer then
-        for i, object in ipairs(markerLayer.objects) do
-            if object.type == "shrine" then
-                local x = markerLayer.x + object.x
-                local y = markerLayer.y + object.y
-
-                local body = love.physics.newBody(self.data.world, x, y, "static")
-                body:setAwake(false)
-                body:setActive(false)
-                local shape = love.physics.newCircleShape(0, 0, 50)
-                local fixture = love.physics.newFixture(body, shape, 0)
-    
-                local bh = map.tileheight * 2
-                if object.properties.state == "upgraded" then
-                    bh = map.tileheight * 2.75
-                end
-                local by = y - bh + map.tileheight * 0.75
-                local bw = map.tilewidth * 2
-                local bx = x - bw / 2
-
-                table.insert(self.data.shrines, {
-                    x = x,
-                    y = y,
-                    index = i,
-                    tileX = math.floor(x / map.tilewidth) + 1,
-                    tileY = math.floor(y / map.tileheight) + 1,
-                    state = object.properties.state or "normal",
-                    team = object.properties.color or "neutral",
-                    body = body,
-                    shape = shape,
-                    fixture = fixture,
-                    box = {
-                        x = bx,
-                        y = by,
-                        w = bw,
-                        h = bh,
-                    }
-                })
-
-                table.insert(self.data.bases, {
-                    x = x,
-                    y = y,
-                    index = i,
-                    tileX = math.floor(x / map.tilewidth) + 1,
-                    tileY = math.floor(y / map.tileheight) + 1,
-                })
-            end
-        end
-    end
-
-    local function drawProp(layer, prop)
-        for row = math.max(1, prop.tileY - 4),
-                math.min(layer.height, prop.tileY + 2) do
-            for column = math.max(1, prop.tileX - 2),
-                        math.min(layer.width, prop.tileX + 2) do
-                local tile = layer.data[row] and layer.data[row][column]
-
-                if tile then
-                    local x, y = self.data.map:getLayerTilePosition(layer, tile, column, row)
-                    local image = self.data.map.tilesets[tile.tileset].image
-
-                    love.graphics.draw(
-                        image,
-                        tile.quad,
-                        x + layer.x,
-                        y + layer.y
-                    )
-                end
-            end
-        end
-    end
+    local shrine_data = shrineLoader.load(map, self.data.world)
+    self.data.shrines = shrine_data.shrines
+    self.data.bases = shrine_data.bases
 
     -- capture gameData because depthLayer will inherit "self" causing self.data to no longer work here
     local gameData = self.data
@@ -169,7 +76,7 @@ function game:enter(previous, settings)
                 sortY = currentProp.y + 20,
                 draw = function()
                     setColor(colors.neutral)
-                    drawProp(map.layers["trees"], currentProp)
+                    drawTileRegion({-4, 2}, {-2, 2}, map.layers["trees"], currentProp, map)
                 end,
             }
         end
@@ -206,7 +113,7 @@ function game:enter(previous, settings)
             items[#items + 1] = {
                 sortY = currentDood.sortY,
                 draw = function()
-                    if d.insideSelectionBox then
+                    if currentDood.insideSelectionBox then
                         setColor(colors.dimNeutral)
                     else
                         setColor(colors.neutral)

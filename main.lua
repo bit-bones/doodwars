@@ -1,5 +1,3 @@
--- dood wars
-
 require "debug-helpers"
 local Gamestate = require "libs/hump/gamestate"
 local menu = require "states.menu"

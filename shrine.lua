@@ -1,6 +1,5 @@
+local drawTileRegion = require "rendering/tile-region"
 local graphics = require "graphics"
-local colors = graphics.colors
-local setColor = graphics.setColor
 
 local bodyColors = {
     neutral = {1, 1, 1, 1},
@@ -18,33 +17,7 @@ local symbolColors = {
     yellow = {1, 0.8, 0.3},
 }
 
-
 local M = {}
-
-local function drawTilesNearShrine(layer, shrine, tint, map)
-    if not layer then return end
-    setColor(tint)
-
-    for row = math.max(1, shrine.tileY - 3),
-            math.min(layer.height, shrine.tileY + 2) do
-        for column = math.max(1, shrine.tileX - 2),
-                    math.min(layer.width, shrine.tileX + 2) do
-            local tile = layer.data[row] and layer.data[row][column]
-
-            if tile then
-                local x, y = map:getLayerTilePosition(layer, tile, column, row)
-                local image = map.tilesets[tile.tileset].image
-
-                love.graphics.draw(
-                    image,
-                    tile.quad,
-                    x + layer.x,
-                    y + layer.y
-                )
-            end
-        end
-    end
-end
 
 function M.drawShrine(shrine, g)
     local bodyLayers = {
@@ -61,18 +34,18 @@ function M.drawShrine(shrine, g)
 
     local bodyLayer = bodyLayers[shrine.state] or bodyLayers.normal
     local symbolLayer = symbolLayers[shrine.state] or symbolLayers.normal
-    local bodyTint = bodyColors[shrine.team] or colors.neutral
-    local symbolTint = symbolColors[shrine.team] or colors.neutral
+    local bodyTint = bodyColors[shrine.team] or graphics.colors.neutral
+    local symbolTint = symbolColors[shrine.team] or graphics.colors.neutral
 
-    drawTilesNearShrine(bodyLayer, shrine, bodyColors.neutral, g.map)
-    drawTilesNearShrine(symbolLayer, shrine, symbolTint, g.map)
+    drawTileRegion({-3, 2}, {-2, 2}, bodyLayer, shrine, g.map, bodyColors.neutral)
+    drawTileRegion({-3, 2}, {-2, 2}, symbolLayer, shrine, g.map, symbolTint)
 end
 
 function M.drawBase(base, g)
     local baseLayer = g.map.layers["bases"]
     local bodyTint = bodyColors[g.shrines[base.index].team]
 
-    drawTilesNearShrine(baseLayer, base, bodyTint, g.map)
+    drawTileRegion({-3, 2}, {-2, 2}, baseLayer, base, g.map, bodyTint)
 end
 
 return M
