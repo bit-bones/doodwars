@@ -454,7 +454,7 @@ function M.update(dt, g)
                 end
             end
 
-            -- convert```
+            -- convert
             if d.convertTarget then
                 local distance = love.physics.getDistance(d.fixture, d.convertTarget.fixture)
 

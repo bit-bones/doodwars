@@ -1,5 +1,3 @@
--- world/shrines.lua
-
 local M = {}
 
 function M.load(map, world)

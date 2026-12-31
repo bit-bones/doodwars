@@ -18,7 +18,7 @@ M.backButton = {
     end
 }
 
-function M.draggingBox(g)
+function M.drawDraggingBox(g)
     if g.input.draggingInfoBarDoodId and love.mouse.isDown(1) and graphics.draggingBox then
         local name = g.doods[g.input.draggingInfoBarDoodId].name
         local pf = love.graphics.getFont()
@@ -58,7 +58,7 @@ function M.drawHealthBar(value, max, x, y, w, h)
     setColor(pc)
 end
 
-function M.infoBar(g)
+function M.drawInfoBar(g)
     local previousFont = love.graphics.getFont()
     local previousColor = getColor()
 

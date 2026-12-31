@@ -1,5 +1,3 @@
--- rendering/tile-region.lua
-
 local graphics = require "graphics"
 
 return function (rows, columns, layer, object, map, tint)

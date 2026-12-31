@@ -2,22 +2,16 @@ local game = {}
 
 local Gamestate = require "libs/hump/gamestate"
 local cam = require "libs/hump/camera"
-local sti = require "libs/sti"
-local pathfun = require("libs/pathfun")
-local ui = require("ui")
 
-local drawTileRegion = require "rendering/tile-region"
-local shrineLoader = require "world/shrines"
-local props = require "world/props"
-local boundary = require "world/boundary"
-
+local worldSetup = require "world/setup"
+local world = require "rendering/world"
+local depth = require "rendering/depth"
+local debug = require "rendering/debug"
 local dood = require "dood"
-local shrineRegistry = require "shrine"
 local keyboard = require "keyboard"
 local mouse = require "mouse"
-
+local ui = require "ui"
 local graphics = require "graphics"
-local screen = graphics.screen
 local colors = graphics.colors
 local getColor = graphics.getColor
 local setColor = graphics.setColor
@@ -26,20 +20,23 @@ local rectangle = graphics.rectangle
 
 function game:enter(previous, settings)
     love.physics.setMeter(32)
+    local world_data = worldSetup.load(settings)
 
     self.data = {
         players = settings.players,
         gamemode = settings.chosenGamemode,
-        map = sti("maps/"..settings.chosenMap.."/"..settings.chosenMap.."-tilemap.lua", {"box2d"}),
-        navmesh =  require ("maps."..settings.chosenMap.."."..settings.chosenMap.."-navmesh"),
-        world = love.physics.newWorld(0, 0, true),
+        map = world_data.map,
+        world = world_data.world,
+        navmesh = world_data.navmesh,
+        navigation = world_data.navigation,
+        boundary = world_data.boundary,
+        props = world_data.props,
+        shrines = world_data.shrines,
+        bases = world_data.bases,
         camera = cam.new(0, 0, 2),
         controlledDood = nil,
         cameraLocked = false,
         doods = {},
-        shrines = {},
-        bases = {},
-        props = {},
         input = {
             zoomSpeed = 0.15,
             keyPanSpeed = 150,
@@ -50,95 +47,9 @@ function game:enter(previous, settings)
         },
     }
 
+    depth.attach(self.data)
+
     self.data.input.mouseWorldX, self.data.input.mouseWorldY = self.data.camera:worldCoords(love.mouse.getPosition())
-    self.data.navigation = pathfun.Navigation(self.data.navmesh)
-
-    local map = self.data.map
-    map:box2d_init(self.data.world)
-
-    self.data.boundary = boundary(map, self.data.world)
-    self.data.props = props(map)
-
-    local shrine_data = shrineLoader.load(map, self.data.world)
-    self.data.shrines = shrine_data.shrines
-    self.data.bases = shrine_data.bases
-
-    -- capture gameData because depthLayer will inherit "self" causing self.data to no longer work here
-    local gameData = self.data
-    local depthLayer = map:addCustomLayer("depth-render")
-
-    function depthLayer:draw()
-        local items = {}
-
-        for _, prop in ipairs(gameData.props) do
-            local currentProp = prop
-            items[#items + 1] = {
-                sortY = currentProp.y + 20,
-                draw = function()
-                    setColor(colors.neutral)
-                    drawTileRegion({-4, 2}, {-2, 2}, map.layers["trees"], currentProp, map)
-                end,
-            }
-        end
-
-        for _, s in ipairs(gameData.shrines) do
-            local currentShrine = s
-            local sortY = currentShrine.y + 30
-            items[#items + 1] = {
-                sortY = sortY,
-                draw = function()
-                    setColor(colors.neutral)
-                    shrineRegistry.drawShrine(currentShrine, gameData)
-                end,
-            }
-        end
-
-        for _, b in ipairs(gameData.bases) do
-            local currentBase = b
-            local sortY = currentBase.y - 20
-            items[#items + 1] = {
-                sortY = sortY,
-                draw = function()
-                    setColor(colors.neutral)
-                    shrineRegistry.drawBase(currentBase, gameData)
-                end,
-            }
-        end
-
-        for _, d in ipairs(gameData.doods) do
-            local currentDood = d
-            local spriteHeight = currentDood.animation[currentDood.dir]:getDimensions()
-            currentDood.sortY = currentDood.y + spriteHeight * currentDood.scale
-
-            items[#items + 1] = {
-                sortY = currentDood.sortY,
-                draw = function()
-                    if currentDood.insideSelectionBox then
-                        setColor(colors.dimNeutral)
-                    else
-                        setColor(colors.neutral)
-                    end
-                    currentDood.animation[currentDood.dir]:draw(
-                        currentDood.animation.image,
-                        currentDood.x,
-                        currentDood.y,
-                        0,
-                        currentDood.scale,
-                        currentDood.scale
-                    )
-                end,
-            }
-        end
-
-        table.sort(items, function(a, b)
-            return a.sortY < b.sortY
-        end)
-        for _, item in ipairs(items) do
-            item.draw()
-        end
-
-        setColor(colors.neutral)
-    end
 
     -- player setup and spawning
     local spawnCoords = {
@@ -148,6 +59,7 @@ function game:enter(previous, settings)
         {x = 1540, y = 1540}
     }
 
+    local map = self.data.map
     local spawn = {x = map.width * map.tilewidth / 2, y = map.height * map.tileheight / 2}
 
     if self.data.gamemode == "Sandbox" then
@@ -184,15 +96,6 @@ function game:enter(previous, settings)
         end
     end
 
-
-
-    -- if #self.data.shrines > 0 then
-    --     self.data.shrines[1].team = "blue"
-    --     self.data.shrines[3].team = "red"
-    --     self.data.shrines[7].team = "green"
-    --     self.data.shrines[9].team = "yellow"
-    -- end
-
     graphics.getinfoBarLayout(self.data)
 end
 
@@ -210,35 +113,12 @@ function game:update(dt)
 end
 
 function game:draw()
-    local map = self.data.map
     local camera = self.data.camera
     local altToggle = self.data.input.altToggle
 
-    local tx = screen.w / (2 * camera.scale) - camera.x
-    local ty = screen.h / (2 * camera.scale) - camera.y
-    local requiredW = math.ceil(screen.w / camera.scale)
-    local requiredH = math.ceil(screen.h / camera.scale)
-    local canvasW, canvasH = map.canvas:getDimensions()
-
-    if requiredW > canvasW or requiredH > canvasH then
-        map:resize(
-            math.max(requiredW, canvasW),
-            math.max(requiredH, canvasH)
-        )
-    elseif requiredW < canvasW or requiredH < canvasH then
-        map:resize(
-            math.min(requiredW, canvasW),
-            math.min(requiredH, canvasH)
-        )
-    end
-
-    map:draw(tx, ty, camera.scale)
-
-    if altToggle == 5 then
-        map:box2d_draw(tx, ty, camera.scale)
-    end
-
+    world.drawMap(self.data)
     camera:attach()
+    debug.drawNavmesh(self.data)
 
     -- shrines
     if self.data.input.hoveredShrineId then
@@ -248,34 +128,21 @@ function game:draw()
         end
     end
 
-    if altToggle > 1 then
-        love.graphics.setFont(fonts.debugWorld)
-        for i, s in ipairs(self.data.shrines) do
-            love.graphics.rectangle("line", s.box.x, s.box.y, s.box.w, s.box.h)
-            -- love.graphics.circle("line", s.x, s.y, s.shape:getRadius())
-            love.graphics.print("index: "..i..
-                                "\nx: "..s.x..
-                                "\ny: "..s.y..
-                                "\nstate: "..s.state..
-                                "\nteam: "..s.team
-                                ,s.x + 10, s.y)
-        end
-    end
+    debug.drawShrineInfo(self.data)
 
     -- doods
-    for i, d in pairs(self.data.doods) do
-        local box = d.box
+    for _, d in pairs(self.data.doods) do
         local attackerSelected = false
         d.boxColor = colors.neutral
 
         -- set box color
-        if d.playerControlled then d.boxColor = {0, 0.9, 1}     -- blue
-        elseif d.selected then d.boxColor = {0.1, 1, 0.1} -- green
+        if d.playerControlled then d.boxColor = {0, 0.9, 1}  -- blue
+        elseif d.selected then d.boxColor = {0.1, 1, 0.1}    -- green
         elseif d.attackers then
             for _, attacker in pairs(d.attackers) do
                 if attacker.selected then
                     attackerSelected = true
-                    d.boxColor = {1, 0.3, 0.3}                -- red
+                    d.boxColor = {1, 0.3, 0.3}               -- red
                 end
             end
         end
@@ -288,56 +155,9 @@ function game:draw()
             graphics.setColor(pc)
         end
 
-        -- debug info
-        if altToggle == 3 or altToggle == 2 and d.selected then
-            if d.moveTargetX and d.moveTargetY then
-                local pc = graphics.getColor()
-                graphics.setColor(d.boxColor)
-                love.graphics.circle("fill", d.moveTargetX, d.moveTargetY, 3)
-                graphics.setColor(pc)
-            end
-
-            local rescueTarget = d.rescueTarget and d.rescueTarget.index
-            local attackTarget = d.attackTarget and d.attackTarget.index
-            local puller = d.puller and d.puller.index
-            local hasJoint = (d.joint ~= nil)
-
-            local attackerCount = 0
-            if d.attackers then
-                for _, _ in pairs(d.attackers) do
-                    attackerCount = attackerCount + 1
-                end
-            end
-
-            love.graphics.setFont(fonts.debugWorld)
-            love.graphics.print("\nindex: "..d.index..
-                                "\nhealth: "..math.floor(d.hp)..
-                                "\nx: "..math.floor(d.bodyX)..
-                                "\ny: "..math.floor(d.bodyY)..
-                                "\ncommand: "..(d.command or "none")..
-                                "\nstate: "..d.state..
-                                "\ndir: "..d.dir..
-                                "\ncolor: "..d.team..
-                                "\nselected: "..tostring(d.selected)..
-                                "\ncontrolled: "..tostring(d.playerControlled)..
-                                "\nattackers: "..(attackerCount or "none")..
-                                "\nattack target: "..(attackTarget or "none")..
-                                "\nrescue target: "..(rescueTarget or "none")..
-                                "\npuller: "..(puller or "none")..
-                                "\nhas joint: "..tostring(hasJoint)..
-                                "\nwander timer: "..string.format("%.1f", tostring(d.wanderTimer))..
-                                "\nscan timer: "..string.format("%.1f", tostring(d.scanTimer))..
-                                "\nhurt timer: "..string.format("%.1f", tostring(d.hurtTimer))..
-                                "\nattack timer: "..string.format("%.1f", tostring(d.attackTimer))
-                                ,box.x + box.w, box.y + box.h)
-
-            if altToggle >= 4 then
-                love.graphics.circle("line", d.bodyX, d.bodyY, d.shape:getRadius())
-            end
-        end
+        debug.drawDoodInfo(d, self.data)
     end
 
-    -- box
     if self.data.input.hoveredDood then
         local d = self.data.input.hoveredDood
         local pc = graphics.getColor()
@@ -354,36 +174,13 @@ function game:draw()
         graphics.setColor(pc)
     end
 
-    -- navmesh
-    if altToggle >= 4 then
-        local pc = graphics.getColor()
-        for _, polyMap in ipairs(self.data.navmesh) do
-            for _, polygon in ipairs(polyMap) do
-                local vertices = {}
-
-                for _, point in ipairs(polygon) do
-                    vertices[#vertices + 1] = point[1]
-                    vertices[#vertices + 1] = point[2]
-                end
-
-                if #vertices >= 6 then
-                    graphics.setColor(0.1, 0.9, 0.7, 0.2)
-                    love.graphics.polygon("fill", vertices)
-                    -- graphics.setColor(1, 0.8, 0.1, 0.9)
-                    -- love.graphics.polygon("line", vertices)
-                end
-            end
-        end
-        graphics.setColor(pc)
-    end
-
     -- selection box
     local box = self.data.input.selectionBox
     if self.data.input.leftClickDown and box.w and box.h then
         local previousLineWidth = love.graphics.getLineWidth()
         local previousColor = getColor()
 
-        love.graphics.setLineWidth(1 / self.data.camera.scale)
+        love.graphics.setLineWidth(1 / camera.scale)
         setColor(colors.selectionBoxFill)
         love.graphics.rectangle("fill", box.x, box.y, box.w, box.h)
         setColor(colors.selectionBoxOutline)
@@ -393,40 +190,10 @@ function game:draw()
         setColor(previousColor)
     end
 
-   self.data.camera:detach()
-
-    -- if self.data.input.hoveredDood then
-    --     local d = self.data.input.hoveredDood
-    --     local pc = graphics.getColor()
-    --     local x, y = camera:cameraCoords(d.box.x, d.box.y)
-
-    --     love.graphics.setFont(fonts.slabsInfoBar)
-    --     love.graphics.printf(d.name, x, y - 5, d.box.w, "center")
-    --     -- love.graphics.printf(d.state, d.box.x, d.box.y + d.box.h - graphics.fontHeights.slabsInfoBar - 5, d.box.w, "center")
-    --     graphics.setColor(pc)
-    -- end
-
-    -- hud
-    ui.infoBar(self.data)
-    ui.draggingBox(self.data)
-
-    local controlledDood = self.data.controlledDood
-    local controlledDoodIndex = controlledDood and controlledDood.index or "none"
-    local hoveredDood = self.data.input.hoveredDood
-    local hoveredDoodIndex = hoveredDood and hoveredDood.index or "none"
-    love.graphics.setFont(fonts.debugHud)
-    love.graphics.print("\nmouseX: "..math.floor(self.data.input.mouseWorldX)..
-                        "\nmouseY: "..math.floor(self.data.input.mouseWorldY)..
-                        "\nzoom scale: "..self.data.camera.scale..
-                        "\ncontrolling dood: "..(controlledDoodIndex or "none")..
-                        "\nalt toggle: "..altToggle..
-                        "\nhovering info bar: "..(tostring(self.data.input.hoveringInfoBar) or "none")..
-                        "\nhovering doods cotainer: "..(tostring(self.data.input.hoveringDoodsContainer) or "none")..
-                        "\nhovering squads container: "..(tostring(self.data.input.hoveringSquadsContainer) or "none")..
-                        "\nhovered dood: "..(hoveredDoodIndex or "none")..
-                        "\nhovering any:"..(tostring(self.data.input.hoveringAny))
-                        ,10, 30)
-
+    camera:detach()
+    ui.drawInfoBar(self.data)
+    ui.drawDraggingBox(self.data)
+    debug.drawHudPanel(self.data)
 end
 
 function game:resize()
