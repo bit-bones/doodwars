@@ -2,6 +2,7 @@ local Gamestate = require "libs/hump/gamestate"
 local pause = require "states.pause"
 local dood = require "dood"
 local graphics = require "graphics"
+local dood_entity = require "game/entities/dood"
 
 local M = {}
 

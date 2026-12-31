@@ -1,97 +1,17 @@
-local anim8 = require("libs/anim8")
-
-love.graphics.setDefaultFilter("nearest", "nearest")
-
---animations
-local animationConfigs = {
-    colors = {"Blue", "Red", "Green", "Yellow", "Neutral"},
-
-    states = {
-        idle = {
-            columns = 2,
-            rows = 3,
-            duration = 0.1,
-        },
-        walk = {
-            columns = 4,
-            rows = 3,
-            duration = 0.05,
-        },
-        hurt = {
-            columns = 2,
-            rows = 3,
-            duration = 0.03,
-        },
-        death = {
-            columns = 3,
-            rows = 3,
-            duration = 0.04,
-        },
-    },
-}
-
-local doodAnimations = {Blue = {}, Red = {}, Green = {}, Yellow = {}, Neutral = {}}
-
-local COLLISION_RADIUS_RATIO = 0.1
-local NAVIGATION_MARGIN = 2
-
-local function pauseDeathAtEnd(animation)
-    animation:pauseAtEnd()
-end
-
-local function buildAnimationSet(color, state)
-    local columns, rows = animationConfigs.states[state].columns, animationConfigs.states[state].rows
-    local imageString = "assets/doods/"..color.."/"..state..".png"
-    local image = love.graphics.newImage(imageString)
-    local pw, ph = image:getPixelDimensions()
-    local tpw = pw / columns
-    local tph = ph / rows
-    local iw, ih = image:getDimensions()
-    local g = anim8.newGrid(tpw, tph, iw, ih)
-    local onLoop = state == "death" and pauseDeathAtEnd or nil
-    doodAnimations[color][state] = {}
-    doodAnimations[color][state].image = image
-    doodAnimations[color][state].down = anim8.newAnimation(g("1-"..animationConfigs.states[state].columns, "1-1"), animationConfigs.states[state].duration, onLoop) -- ("1-columns", "1-rows")
-    doodAnimations[color][state].right = anim8.newAnimation(g("1-"..animationConfigs.states[state].columns, "2-2"), animationConfigs.states[state].duration, onLoop)
-    doodAnimations[color][state].left = anim8.newAnimation(g("1-"..animationConfigs.states[state].columns, "2-2"), animationConfigs.states[state].duration, onLoop):flipH()
-    doodAnimations[color][state].up = anim8.newAnimation(g("1-"..animationConfigs.states[state].columns, "3-3"), animationConfigs.states[state].duration, onLoop)
-end
-
-for _, color in pairs(animationConfigs.colors) do
-    for state, _ in pairs(animationConfigs.states) do
-        buildAnimationSet(color, state)
-    end
-end
-
-local function cloneAnimationSet(source)
-    local copy = {image = source.image}
-    for dir, animation in pairs(source) do
-        if dir ~= "image" then
-            copy[dir] = animation:clone()
-        end
-    end
-    return copy
-end
-
 local M = {}
 
-M.DEFAULTS = {
-    SCALE = 2,
-    ATTACK_TIME = 2.0,
-    HURT_TIME = 0.3,
-    SCAN_RADIUS = 600,
-    SCAN_TIME = 2.0,
-    DAMAGE = 10,
-    HP = 100,
-    MOVE_SPEED = 75,
-    RESCUE_RATE = 5,
-    SAFE_RESCUE_DISTANCE = 500,
-}
-
-function M.getNavigationClearance(color, scale)
-    local spriteW = doodAnimations[color].idle.down:getDimensions()
-    return spriteW * (scale or M.DEFAULTS.SCALE) * COLLISION_RADIUS_RATIO + NAVIGATION_MARGIN
-end
+-- M.DEFAULTS = {
+--     SCALE = 2,
+--     ATTACK_TIME = 2.0,
+--     HURT_TIME = 0.3,
+--     SCAN_RADIUS = 600,
+--     SCAN_TIME = 2.0,
+--     DAMAGE = 10,
+--     HP = 100,
+--     MOVE_SPEED = 75,
+--     RESCUE_RATE = 5,
+--     SAFE_RESCUE_DISTANCE = 500,
+-- }
 
 local function setDirection(difX, difY, d)
     if difY > 0 and difY > difX then
@@ -667,82 +587,82 @@ function M.update(dt, g)
     end
 end
 
-function M.newDood(x, y, color, g, ownerId, squadId)
-    local animations = {
-        idle = cloneAnimationSet(doodAnimations[color].idle),
-        walk = cloneAnimationSet(doodAnimations[color].walk),
-        hurt = cloneAnimationSet(doodAnimations[color].hurt),
-        death = cloneAnimationSet(doodAnimations[color].death),
-    }
+-- function M.newDood(x, y, color, g, ownerId, squadId)
+--     local animations = {
+--         idle = cloneAnimationSet(doodAnimations[color].idle),
+--         walk = cloneAnimationSet(doodAnimations[color].walk),
+--         hurt = cloneAnimationSet(doodAnimations[color].hurt),
+--         death = cloneAnimationSet(doodAnimations[color].death),
+--     }
 
-    local scale = M.DEFAULTS.SCALE
-    local spriteW, spriteH = animations.idle.down:getDimensions()
-    local spriteX, spriteY = x - spriteW / 2 * scale, y - spriteH / 2 * scale
+--     local scale = M.DEFAULTS.SCALE
+--     local spriteW, spriteH = animations.idle.down:getDimensions()
+--     local spriteX, spriteY = x - spriteW / 2 * scale, y - spriteH / 2 * scale
 
-    local collisionRadius = spriteW * scale * COLLISION_RADIUS_RATIO
-    local collisionW = collisionRadius * 2
-    local collisionH = spriteH * scale * 0.2
-    local collisionPadding = 18
-    local collisionOffsetY = (spriteH * scale / 2 - collisionRadius) - collisionPadding
+--     local collisionRadius = spriteW * scale * COLLISION_RADIUS_RATIO
+--     local collisionW = collisionRadius * 2
+--     local collisionH = spriteH * scale * 0.2
+--     local collisionPadding = 18
+--     local collisionOffsetY = (spriteH * scale / 2 - collisionRadius) - collisionPadding
 
-    local bodyX, bodyY = spriteX + spriteW * scale / 2, spriteY + spriteH * scale / 2 + collisionOffsetY
-    local body = love.physics.newBody(g.world, bodyX, bodyY, "dynamic")
-    local shape = love.physics.newCircleShape(0, 0, collisionRadius)
-    local fixture = love.physics.newFixture(body, shape, 1)
+--     local bodyX, bodyY = spriteX + spriteW * scale / 2, spriteY + spriteH * scale / 2 + collisionOffsetY
+--     local body = love.physics.newBody(g.world, bodyX, bodyY, "dynamic")
+--     local shape = love.physics.newCircleShape(0, 0, collisionRadius)
+--     local fixture = love.physics.newFixture(body, shape, 1)
 
-    body:setFixedRotation(true)
-    body:setLinearDamping(2)
-    fixture:setFriction(0)
+--     body:setFixedRotation(true)
+--     body:setLinearDamping(2)
+--     fixture:setFriction(0)
 
-    local dood = {
-        ownerId = ownerId,
-        squadId = squadId,
-        hp = M.DEFAULTS.HP,
-        maxHp = M.DEFAULTS.HP,
-        -- damage = M.DEFAULTS.DAMAGE,
-        -- moveSpeed = M.DEFAULTS.MOVE_SPEED,
-        priority = "Default",
-        state = "idle",
-        dir = "down",
-        x = bodyX - spriteW * scale / 2,
-        y = bodyY - spriteH * scale / 2 - collisionOffsetY,
-        playerControlled = false,
-        selected = false,
-        command = nil,
-        puller = nil,
-        animations = animations,
-        animation = animations.idle,
-        stopCheckTimer = 0,
-        wanderTimer = love.math.random(4,8),
-        attackTimer = 0,
-        hurtTimer = 0,
-        scanTimer = love.math.random(0, 0.5),
-        team = color,
-        index = #g.doods + 1,
-        body = body,
-        bodyX = bodyX,
-        bodyY = bodyY,
-        scale = scale,
-        spriteW = spriteW,
-        spriteH = spriteH,
-        collisionW = collisionW,
-        collisionH = collisionH,
-        collisionRadius = collisionRadius,
-        collisionOffsetY = collisionOffsetY,
-        shape = shape,
-        fixture = fixture,
-        stats = {
-            toughness = M.DEFAULTS.TOUGHNESS,
-            damage = M.DEFAULTS.DAMAGE,
-            moveSpeed = M.DEFAULTS.MOVE_SPEED,
-        },
-    }
-    dood.name = "Dood "..tostring(dood.index)
-    M.getDoodBox(dood)
-    table.insert(g.doods, dood)
-    table.insert(g.players[dood.ownerId].squads[dood.squadId].doodIds, dood.index)
+--     local dood = {
+--         ownerId = ownerId,
+--         squadId = squadId,
+--         hp = M.DEFAULTS.HP,
+--         maxHp = M.DEFAULTS.HP,
+--         -- damage = M.DEFAULTS.DAMAGE,
+--         -- moveSpeed = M.DEFAULTS.MOVE_SPEED,
+--         priority = "Default",
+--         state = "idle",
+--         dir = "down",
+--         x = bodyX - spriteW * scale / 2,
+--         y = bodyY - spriteH * scale / 2 - collisionOffsetY,
+--         playerControlled = false,
+--         selected = false,
+--         command = nil,
+--         puller = nil,
+--         animations = animations,
+--         animation = animations.idle,
+--         stopCheckTimer = 0,
+--         wanderTimer = love.math.random(4,8),
+--         attackTimer = 0,
+--         hurtTimer = 0,
+--         scanTimer = love.math.random(0, 0.5),
+--         team = color,
+--         index = #g.doods + 1,
+--         body = body,
+--         bodyX = bodyX,
+--         bodyY = bodyY,
+--         scale = scale,
+--         spriteW = spriteW,
+--         spriteH = spriteH,
+--         collisionW = collisionW,
+--         collisionH = collisionH,
+--         collisionRadius = collisionRadius,
+--         collisionOffsetY = collisionOffsetY,
+--         shape = shape,
+--         fixture = fixture,
+--         stats = {
+--             toughness = M.DEFAULTS.TOUGHNESS,
+--             damage = M.DEFAULTS.DAMAGE,
+--             moveSpeed = M.DEFAULTS.MOVE_SPEED,
+--         },
+--     }
+--     dood.name = "Dood "..tostring(dood.index)
+--     M.getDoodBox(dood)
+--     table.insert(g.doods, dood)
+--     table.insert(g.players[dood.ownerId].squads[dood.squadId].doodIds, dood.index)
 
-    return dood.index
-end
+--     return dood.index
+-- end
 
 return M
