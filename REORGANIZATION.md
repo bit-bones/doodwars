@@ -1,10 +1,34 @@
 # Project Reorganization
 
+## Goal
+
+Gradually reorganize Dood Wars so files and modules have clear responsibilities and the project is easier to understand, debug, and extend with new mechanics and features. This is also a learning project: Copilot should guide the user through refactoring decisions while the user does the implementation and learns from it.
+
 ## Working Rules
 - Refactor one responsibility at a time.
 - Keep behavior unchanged during extractions.
 - The user will run the game after each step and check the affected behavior.
 - Migrate standards and practices towards using common universal standards in the industry/ amongst other programmers. For example, the user has used camelCase for almost everything up until now but has become aware that variables typically are snake_case in Lua, so we are gradually changing those variables over time with this project.
+
+## Guidance For Future Refactoring
+
+- Work one small step at a time. Explain what responsibility is being moved, why it belongs in the destination module, and how to check that behavior is unchanged.
+- Do not rewrite large parts of the game or add unrelated fixes during an extraction.
+- Organize code by responsibility and ownership, not just file length.
+- Entity modules define and construct entity data. Entity-specific helpers, such as dood geometry, may live with that entity. Systems perform actions such as movement or combat, especially when behavior may be shared. AI makes decisions; it may be entity-specific if it is unique to that entity.
+- Avoid creating generic systems or abstractions before there is a concrete need for them.
+- Prefer table modules with named functions, such as `M.load` or `M.attach`, when a module has a clear API or may grow. A module returning a single function is valid for a genuinely single-operation helper. Do not convert modules solely for stylistic consistency.
+- Gradually move toward common Lua conventions, including `snake_case`, when files are already being changed. Do not perform a mass rename as a separate cleanup.
+- Preserve existing behavior during organization work. If an existing bug is noticed, call it out separately rather than silently including a gameplay change.
+- The user runs the game after each meaningful step. Give a focused manual test checklist for the behavior affected.
+
+## Handoff Notes
+
+- World setup and rendering extractions are complete according to the checklist. `world/setup.lua` is the coordinator called by `states/game.lua`; it loads the map, navmesh, physics world, map objects, and attaches the depth renderer. It currently fills fields on the supplied game data table. This is a valid approach; returning a data table instead is optional, not a required follow-up.
+- The dood refactor is the current focus. The user has started moving animation code to a dood-specific animation module and has commented out old code while working through the transition. Inspect the current tree and `dood.lua` before advising or assuming which pieces are complete.
+- The next goal is to separate dood construction and initial entity data from the existing large dood module. Keep movement, combat, targeting, rescue, and AI extraction as later, independent steps.
+- `getNavigationClearance` describes dood-specific geometry used by other code. It can remain an exported dood helper; being called elsewhere does not make it a generic utility. If more geometry helpers accumulate, they can be grouped in a dood geometry module.
+- Do not move the project into `src/` while doing the current behavior-preserving extractions. That directory move is an optional final organization step after the modules and require paths are stable.
 
 ## Progress
 
