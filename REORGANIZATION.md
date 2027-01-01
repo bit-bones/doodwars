@@ -2,7 +2,7 @@
 
 ## Goal
 
-Gradually reorganize Dood Wars so files and modules have clear responsibilities and the project is easier to understand, debug, and extend with new mechanics and features. This is also a learning project: Copilot should guide the user through refactoring decisions while the user does the implementation and learns from it.
+Gradually reorganize Dood Wars so files and modules have clear responsibilities and the project is easier to understand, and extend with new mechanics and features. This is also a learning project: Copilot should guide the user through refactoring decisions while the user does the implementation and learns from it.
 
 ## Working Rules
 - Refactor one responsibility at a time.
@@ -47,8 +47,8 @@ Gradually reorganize Dood Wars so files and modules have clear responsibilities 
 - [x] Add a world setup coordinator only when it meaningfully simplifies `game:enter`.
 
 ### 3. Entity And Gameplay Systems
-- [ ] Separate dood construction and entity data from the large `dood.lua` module.
-- [ ] Extract movement behavior into `game/systems/movement.lua`.
+- [x] Separate dood construction and entity data from the large `dood.lua` module.
+- [x] Extract movement behavior into `game/systems/movement.lua`.
 - [ ] Extract targeting and scanning into `game/systems/targeting.lua`.
 - [ ] Extract combat into `game/systems/combat.lua`.
 - [ ] Extract rescue and healing into `game/systems/rescue.lua`.

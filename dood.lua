@@ -1,166 +1,82 @@
+local DoodGeometry = require "game.entities.dood.geometry"
+local Targeting = require "game.systems.targeting"
+local Combat = require "game.systems.combat"
+local Movement = require "game.systems.movement"
+local stopMove = Movement.stopMove
+local setDirection = Movement.setDirection
+
 local M = {}
 
--- M.DEFAULTS = {
---     SCALE = 2,
---     ATTACK_TIME = 2.0,
---     HURT_TIME = 0.3,
---     SCAN_RADIUS = 600,
---     SCAN_TIME = 2.0,
---     DAMAGE = 10,
---     HP = 100,
---     MOVE_SPEED = 75,
---     RESCUE_RATE = 5,
---     SAFE_RESCUE_DISTANCE = 500,
--- }
+M.DEFAULTS = {
+    SCALE = 2,
+    ATTACK_TIME = 2.0,
+    HURT_TIME = 0.3,
+    SCAN_RADIUS = 600,
+    SCAN_TIME = 2.0,
+    DAMAGE = 10,
+    HP = 100,
+    MOVE_SPEED = 75,
+    RESCUE_RATE = 5,
+    SAFE_RESCUE_DISTANCE = 500,
+}
 
-local function setDirection(difX, difY, d)
-    if difY > 0 and difY > difX then
-        d.dir = "down"
-    elseif difY < 0 and difY < difX then
-        d.dir = "up"
-    end
-    if difX > 0 and difX > difY then
-        d.dir = "right"
-    elseif difX < 0 and difX < difY then
-        d.dir = "left"
-    end
-end
+-- function M.getSmallestValueIndex(distances)
+--     local minDistance, minIndex
+--     for i, dis in pairs(distances) do
+--         if minDistance == nil or dis < minDistance then
+--             minDistance = dis
+--             minIndex = i
+--         end
+--     end
+--     return minIndex, minDistance
+-- end
 
-local function stopMove(d)
-    d.body:setLinearVelocity(0, 0)
-    d.route = nil
-    d.moveTargetX = nil
-    d.moveTargetY = nil
-    d.animation = d.animations.idle
-    d.scanTimer = 0
-    d.state = "idle"
-end
+-- function M.clearTargets(d)
+--     d.scanCache = nil
+--     d.command = nil
+--     d.moveTargetX, d.moveTargetY = nil, nil
+--     d.route, d.routeIndex = nil, nil
 
-function M.moveTo(d, g, dt)
-    d.repathTimer = math.max(0, (d.repathTimer or 0) - dt)
+--     if d.attackTarget then
+--         if d.attackTarget.attackers then
+--             d.attackTarget.attackers[d.index] = nil
+--         end
+--         d.attackTarget = nil
+--     end
 
-    if d.state ~= "pulling" then
-        d.state = "walk"
-    end
+--     if d.rescueTarget then
+--         if d.rescueTarget.puller == d then
+--             d.rescueTarget.puller = nil
+--             if d.rescueTarget.joint then
+--                 d.rescueTarget.joint:destroy()
+--                 d.rescueTarget.joint = nil
+--             end
+--         end
+--         d.rescueTarget = nil
+--     end
+-- end
 
-    d.animation = d.animations.walk
+-- function M.setConvertTarget(d, g, targetIndex, type)
+--     M.clearTargets(d)
+--     if type == "shrine" then
+--         d.convertTarget = g.shrines[targetIndex]
+--     else
+--         d.convertTarget = g.doods[targetIndex]
+--     end
+-- end
 
-    if not d.route or #d.route == 0 then
-        local tx, ty = d.moveTargetX, d.moveTargetY
-        if d.repathTimer > 0 then
-            d.body:setLinearVelocity(0, 0)
-            return
-        end
-        d.route = g.navigation:shortest_path(d.bodyX, d.bodyY, tx, ty)
-        if not d.route or #d.route == 0 then
-            d.repathTimer = 0.2
-            d.body:setLinearVelocity(0, 0)
-            return
-        end
-        d.repathTimer = 0
-        d.routeIndex = 1
-        d.routeTargetX, d.routeTargetY = tx, ty
-    end
-
-    local waypoint = d.route[d.routeIndex]
-    if not waypoint then
-        d.body:setLinearVelocity(0, 0)
-        d.route = nil
-        return
-    end
-
-    if d.targetRescueShrine and d.state == "pulling" then
-        local shrineRadius = d.targetRescueShrine.shape:getRadius()
-        local rescueShrineDis = love.physics.getDistance(d.fixture, d.targetRescueShrine.fixture)
-
-        if rescueShrineDis <= shrineRadius then
-            if d.rescueTarget.joint and d.rescueTarget.puller == d then
-                d.rescueTarget.joint:destroy()
-                d.rescueTarget.joint = nil
-                d.rescueTarget.puller = nil
-            end
-            stopMove(d)
-            return
-        end
-    end
-
-    local difX = waypoint[1] - d.bodyX
-    local difY = waypoint[2] - d.bodyY
-    local distance = math.sqrt(difX * difX + difY * difY)
-
-    if distance < 8 then
-        d.routeIndex = d.routeIndex + 1
-        if d.routeIndex > #d.route then
-            stopMove(d)
-            if d.command == "move" then
-              d.command = nil
-            end
-        end
-        return
-    end
-
-    d.body:setLinearVelocity(difX / distance * M.DEFAULTS.MOVE_SPEED,difY / distance * M.DEFAULTS.MOVE_SPEED)
-
-    setDirection(difX, difY, d)
-end
-
-function M.getSmallestValueIndex(distances)
-    local minDistance, minIndex
-    for i, dis in pairs(distances) do
-        if minDistance == nil or dis < minDistance then
-            minDistance = dis
-            minIndex = i
-        end
-    end
-    return minIndex, minDistance
-end
-
-function M.clearTargets(d)
-    d.scanCache = nil
-    d.command = nil
-    d.moveTargetX, d.moveTargetY = nil, nil
-    d.route, d.routeIndex = nil, nil
-
-    if d.attackTarget then
-        if d.attackTarget.attackers then
-            d.attackTarget.attackers[d.index] = nil
-        end
-        d.attackTarget = nil
-    end
-
-    if d.rescueTarget then
-        if d.rescueTarget.puller == d then
-            d.rescueTarget.puller = nil
-            if d.rescueTarget.joint then
-                d.rescueTarget.joint:destroy()
-                d.rescueTarget.joint = nil
-            end
-        end
-        d.rescueTarget = nil
-    end
-end
-
-function M.setConvertTarget(d, g, targetIndex, type)
-    M.clearTargets(d)
-    if type == "shrine" then
-        d.convertTarget = g.shrines[targetIndex]
-    else
-        d.convertTarget = g.doods[targetIndex]
-    end
-end
-
-function M.setAttackTarget(d, g, targetIndex, type)
-    M.clearTargets(d)
-    if type == "shrine" then
-        d.attackTarget = g.shrines[targetIndex]
-    else
-        d.attackTarget = g.doods[targetIndex]
-    end
-    if d.attackTarget then
-        d.attackTarget.attackers = d.attackTarget.attackers or {}
-        d.attackTarget.attackers[d.index] = d
-    end
-end
+-- function M.setAttackTarget(d, g, targetIndex, type)
+--     M.clearTargets(d)
+--     if type == "shrine" then
+--         d.attackTarget = g.shrines[targetIndex]
+--     else
+--         d.attackTarget = g.doods[targetIndex]
+--     end
+--     if d.attackTarget then
+--         d.attackTarget.attackers = d.attackTarget.attackers or {}
+--         d.attackTarget.attackers[d.index] = d
+--     end
+-- end
 
 function M.healTarget(d, dt, target)
     d.state = "heal"
@@ -199,135 +115,112 @@ local function convert(d, dt, target)
     target.fp = target.fp - conversionRate * dt
 end
 
-function M.shrineScan(d, g)
-    local friendlyShrineDistances = {}
-    local neutralShrineDistances = {}
-    local enemyShrineDistances = {}
+-- function M.shrineScan(d, g)
+--     local friendlyShrineDistances = {}
+--     local neutralShrineDistances = {}
+--     local enemyShrineDistances = {}
 
-    for i, s in ipairs(g.shrines) do
-        local dis = love.physics.getDistance(d.fixture, s.fixture)
+--     for i, s in ipairs(g.shrines) do
+--         local dis = love.physics.getDistance(d.fixture, s.fixture)
 
-        if s.team == d.team then
-            friendlyShrineDistances[i] = dis
-        elseif s.team == "neutral" then
-            neutralShrineDistances[i] = dis
-        else
-            enemyShrineDistances[i] = dis
-        end
-    end
+--         if s.team == d.team then
+--             friendlyShrineDistances[i] = dis
+--         elseif s.team == "neutral" then
+--             neutralShrineDistances[i] = dis
+--         else
+--             enemyShrineDistances[i] = dis
+--         end
+--     end
 
-    local closestFriendlyShrineIndex, closestFriendlyShrineDis = M.getSmallestValueIndex(friendlyShrineDistances)
-    local closestFriendlyShrineX, closestFriendlyShrineY
-    local closestNeutralShrineIndex, closestNeutralShrineDis = M.getSmallestValueIndex(neutralShrineDistances)
-    local closestNeutralShrineX, closestNeutralShrineY
-    local closestEnemyShrineIndex, closestEnemyShrineDis = M.getSmallestValueIndex(enemyShrineDistances)
-    local closestEnemyShrineX, closestEnemyShrineY
+--     local closestFriendlyShrineIndex, closestFriendlyShrineDis = M.getSmallestValueIndex(friendlyShrineDistances)
+--     local closestFriendlyShrineX, closestFriendlyShrineY
+--     local closestNeutralShrineIndex, closestNeutralShrineDis = M.getSmallestValueIndex(neutralShrineDistances)
+--     local closestNeutralShrineX, closestNeutralShrineY
+--     local closestEnemyShrineIndex, closestEnemyShrineDis = M.getSmallestValueIndex(enemyShrineDistances)
+--     local closestEnemyShrineX, closestEnemyShrineY
 
-    if closestFriendlyShrineIndex then
-        closestFriendlyShrineX, closestFriendlyShrineY = g.shrines[closestFriendlyShrineIndex].body:getPosition()
-    end
-    if closestNeutralShrineIndex then
-        closestNeutralShrineX, closestNeutralShrineY = g.shrines[closestNeutralShrineIndex].body:getPosition()
-    end
-    if closestEnemyShrineIndex then
-        closestEnemyShrineX, closestEnemyShrineY = g.shrines[closestEnemyShrineIndex].body:getPosition()
-    end
+--     if closestFriendlyShrineIndex then
+--         closestFriendlyShrineX, closestFriendlyShrineY = g.shrines[closestFriendlyShrineIndex].body:getPosition()
+--     end
+--     if closestNeutralShrineIndex then
+--         closestNeutralShrineX, closestNeutralShrineY = g.shrines[closestNeutralShrineIndex].body:getPosition()
+--     end
+--     if closestEnemyShrineIndex then
+--         closestEnemyShrineX, closestEnemyShrineY = g.shrines[closestEnemyShrineIndex].body:getPosition()
+--     end
 
-    return {
-        closestFriendlyShrine = {
-            index = closestFriendlyShrineIndex,
-            dis = closestFriendlyShrineDis,
-            x = closestFriendlyShrineX,
-            y = closestFriendlyShrineY,
-        },
+--     return {
+--         closestFriendlyShrine = {
+--             index = closestFriendlyShrineIndex,
+--             dis = closestFriendlyShrineDis,
+--             x = closestFriendlyShrineX,
+--             y = closestFriendlyShrineY,
+--         },
 
-        closestNeutralShrine = {
-            index = closestNeutralShrineIndex,
-            dis = closestNeutralShrineDis,
-            x = closestNeutralShrineX,
-            y = closestNeutralShrineY,
-        },
+--         closestNeutralShrine = {
+--             index = closestNeutralShrineIndex,
+--             dis = closestNeutralShrineDis,
+--             x = closestNeutralShrineX,
+--             y = closestNeutralShrineY,
+--         },
 
-        closestEnemyShrine = {
-            index = closestEnemyShrineIndex,
-            dis = closestEnemyShrineDis,
-            x = closestEnemyShrineX,
-            y = closestEnemyShrineY,
-        },
-    }
-end
+--         closestEnemyShrine = {
+--             index = closestEnemyShrineIndex,
+--             dis = closestEnemyShrineDis,
+--             x = closestEnemyShrineX,
+--             y = closestEnemyShrineY,
+--         },
+--     }
+-- end
 
-function M.doodScan(d, g)
-    local closestEnemyX, closestEnemyY
-    local enemyDistances = {}
-    local downFriendlyDistances = {}
+-- function M.doodScan(d, g)
+--     local closestEnemyX, closestEnemyY
+--     local enemyDistances = {}
+--     local downFriendlyDistances = {}
 
-    for ii, dd in ipairs(g.doods) do
-        -- local attackerCount = 0
-        -- if dd.attackers then
-        --     for _, _ in pairs(dd.attackers) do
-        --         attackerCount = attackerCount + 1
-        --     end
-        -- end
+--     for ii, dd in ipairs(g.doods) do
+--         -- local attackerCount = 0
+--         -- if dd.attackers then
+--         --     for _, _ in pairs(dd.attackers) do
+--         --         attackerCount = attackerCount + 1
+--         --     end
+--         -- end
 
-        if dd ~= d and dd.team ~= d.team and dd.hp > 0 and dd.state ~= "downed" then
-            local dis = love.physics.getDistance(d.fixture, dd.fixture)
-            if dis <= M.DEFAULTS.SCAN_RADIUS then
-                enemyDistances[ii] = dis
-            end
-        end
+--         if dd ~= d and dd.team ~= d.team and dd.hp > 0 and dd.state ~= "downed" then
+--             local dis = love.physics.getDistance(d.fixture, dd.fixture)
+--             if dis <= M.DEFAULTS.SCAN_RADIUS then
+--                 enemyDistances[ii] = dis
+--             end
+--         end
 
-        if dd ~= d and dd.team == d.team and dd.state == "downed" and dd.puller == nil then
-            local dis = love.physics.getDistance(d.fixture, dd.fixture)
-            if dis <= M.DEFAULTS.SCAN_RADIUS then
-                downFriendlyDistances[ii] = dis
-            end
-        end
-    end
+--         if dd ~= d and dd.team == d.team and dd.state == "downed" and dd.puller == nil then
+--             local dis = love.physics.getDistance(d.fixture, dd.fixture)
+--             if dis <= M.DEFAULTS.SCAN_RADIUS then
+--                 downFriendlyDistances[ii] = dis
+--             end
+--         end
+--     end
 
-    local closestEnemyIndex, closestEnemyDis = M.getSmallestValueIndex(enemyDistances)
-    if closestEnemyIndex then
-        closestEnemyX, closestEnemyY = g.doods[closestEnemyIndex].body:getPosition()
-    end
-    local closestDownFriendlyIndex, closestDownFriendlyDis = M.getSmallestValueIndex(downFriendlyDistances)
+--     local closestEnemyIndex, closestEnemyDis = M.getSmallestValueIndex(enemyDistances)
+--     if closestEnemyIndex then
+--         closestEnemyX, closestEnemyY = g.doods[closestEnemyIndex].body:getPosition()
+--     end
+--     local closestDownFriendlyIndex, closestDownFriendlyDis = M.getSmallestValueIndex(downFriendlyDistances)
 
-    return {
-        closestEnemy = {
-            dis = closestEnemyDis,
-            index = closestEnemyIndex,
-            x = closestEnemyX,
-            y = closestEnemyY,
-        },
+--     return {
+--         closestEnemy = {
+--             dis = closestEnemyDis,
+--             index = closestEnemyIndex,
+--             x = closestEnemyX,
+--             y = closestEnemyY,
+--         },
 
-        closestDownFriendly = {
-            dis = closestDownFriendlyDis,
-            index = closestDownFriendlyIndex,
-        },
-    }
-end
-
-function M.getDoodBox(d)
-    local fw, fh = d.animation[d.dir]:getDimensions() -- get animation frame dimensions
-    local sw =  fw * d.scale -- multiply by dood scale to get current sprite dimensions
-    local sh = fh * d.scale
-    local bw = sw * 0.4      -- multiply by shrink factor to get box dimensions
-    local bh = sh * 0.5
-    local bx = d.x + (sw - bw) / 2
-    local by = d.y + (sh - bh) / 2
-    d.box = {
-        x = bx,
-        y = by,
-        w = bw,
-        h = bh,
-        centerX = bx + bw / 2,
-        centerY = by + bh / 2,
-    }
-    d.arrow = {
-        d.box.centerX, d.box.y - 2,
-        d.box.centerX + d.box.w / 6, d.box.y - 8,
-        d.box.centerX - d.box.w / 6, d.box.y - 8
-    }
-end
+--         closestDownFriendly = {
+--             dis = closestDownFriendlyDis,
+--             index = closestDownFriendlyIndex,
+--         },
+--     }
+-- end
 
 function M.update(dt, g)
     for i, d in ipairs(g.doods) do
@@ -345,18 +238,15 @@ function M.update(dt, g)
                     d.hp = 0
                     if d.attackers then
                         for _, attacker in pairs(d.attackers) do
-                            M.clearTargets(attacker)
-                            attacker.body:setLinearVelocity(0, 0)
 
                             if attacker.state ~= "downed" then
-                                attacker.state = "idle"
-                                attacker.animation = attacker.animations.idle
-                                attacker.scanTimer = 0
+                                Targeting.clearTargets(attacker)
+                                Movement.stopMove(attacker)
                             end
                         end
                         d.attackers = {}
                     end
-                    M.clearTargets(d)
+                    Targeting.clearTargets(d)
                     d.body:setLinearDamping(30)
                     d.state = "downed"
                     d.animation = d.animations.death
@@ -367,10 +257,8 @@ function M.update(dt, g)
         if not d.playerControlled and d.hurtTimer <= 0 and d.state ~= "downed" then
             if d.attackTarget then
                 if d.attackTarget.state == "downed" or d.attackTarget.hp <= 0 then
-                    M.clearTargets(d)
-                    d.state = "idle"
-                    d.animation = d.animations.idle
-                    d.scanTimer = 0
+                    Targeting.clearTargets(d)
+                    Movement.stopMove(d)
                 end
             end
 
@@ -379,10 +267,10 @@ function M.update(dt, g)
                 local distance = love.physics.getDistance(d.fixture, d.convertTarget.fixture)
 
                 if distance <= d.collisionRadius * 3 then
-                    stopMove(d)
+                    Movement.stopMove(d)
                     local difX = (d.convertTarget.bodyX or d.convertTarget.x) - d.bodyX
                     local difY = (d.convertTarget.bodyY or d.convertTarget.y) - d.bodyY
-                    setDirection(difX, difY, d)
+                    Movement.setDirection(difX, difY, d)
                     convert(d, g, d.convertTarget)
 
                 end
@@ -393,13 +281,13 @@ function M.update(dt, g)
                 local distance = love.physics.getDistance(d.fixture, d.attackTarget.fixture)
 
                 if distance <= d.collisionRadius * 2 then
-                    stopMove(d)
+                    Movement.stopMove(d)
                     d.state = "fight"
                     if d.attackTimer <= 0 and d.state == "fight" then
                         local difX = (d.attackTarget.bodyX or d.attackTarget.x) - d.bodyX
                         local difY = (d.attackTarget.bodyY or d.attackTarget.y) - d.bodyY
 
-                        setDirection(difX, difY, d)
+                        Movement.setDirection(difX, difY, d)
                         d.attackTimer = M.DEFAULTS.ATTACK_TIME
                         d.attackTarget.hp = d.attackTarget.hp - d.stats.damage
 
@@ -407,7 +295,7 @@ function M.update(dt, g)
                         d.attackTarget.animation = d.attackTarget.animations.hurt
                         d.attackTarget.hurtTimer = M.DEFAULTS.HURT_TIME
                         if d.attackTarget.command == nil and d.attackTarget.state ~= "fight" then
-                            M.setAttackTarget(d.attackTarget, g, i)
+                            Targeting.setAttackTarget(d.attackTarget, g, i)
                         end
                     end
                     d.attackTimer = d.attackTimer - dt
@@ -498,7 +386,7 @@ function M.update(dt, g)
                         d.moveTargetY = 0 + d.collisionRadius * 2
                     end
                 end
-                M.moveTo(d, g, dt)
+                Movement.moveTo(d, g, dt)
             end
 
             -- idle scanning
@@ -583,86 +471,8 @@ function M.update(dt, g)
         d.x = d.bodyX - d.spriteW * d.scale / 2
         d.y = d.bodyY - d.spriteH * d.scale / 2 - d.collisionOffsetY
 
-        M.getDoodBox(d)
+        DoodGeometry.getBox(d)
     end
 end
-
--- function M.newDood(x, y, color, g, ownerId, squadId)
---     local animations = {
---         idle = cloneAnimationSet(doodAnimations[color].idle),
---         walk = cloneAnimationSet(doodAnimations[color].walk),
---         hurt = cloneAnimationSet(doodAnimations[color].hurt),
---         death = cloneAnimationSet(doodAnimations[color].death),
---     }
-
---     local scale = M.DEFAULTS.SCALE
---     local spriteW, spriteH = animations.idle.down:getDimensions()
---     local spriteX, spriteY = x - spriteW / 2 * scale, y - spriteH / 2 * scale
-
---     local collisionRadius = spriteW * scale * COLLISION_RADIUS_RATIO
---     local collisionW = collisionRadius * 2
---     local collisionH = spriteH * scale * 0.2
---     local collisionPadding = 18
---     local collisionOffsetY = (spriteH * scale / 2 - collisionRadius) - collisionPadding
-
---     local bodyX, bodyY = spriteX + spriteW * scale / 2, spriteY + spriteH * scale / 2 + collisionOffsetY
---     local body = love.physics.newBody(g.world, bodyX, bodyY, "dynamic")
---     local shape = love.physics.newCircleShape(0, 0, collisionRadius)
---     local fixture = love.physics.newFixture(body, shape, 1)
-
---     body:setFixedRotation(true)
---     body:setLinearDamping(2)
---     fixture:setFriction(0)
-
---     local dood = {
---         ownerId = ownerId,
---         squadId = squadId,
---         hp = M.DEFAULTS.HP,
---         maxHp = M.DEFAULTS.HP,
---         -- damage = M.DEFAULTS.DAMAGE,
---         -- moveSpeed = M.DEFAULTS.MOVE_SPEED,
---         priority = "Default",
---         state = "idle",
---         dir = "down",
---         x = bodyX - spriteW * scale / 2,
---         y = bodyY - spriteH * scale / 2 - collisionOffsetY,
---         playerControlled = false,
---         selected = false,
---         command = nil,
---         puller = nil,
---         animations = animations,
---         animation = animations.idle,
---         stopCheckTimer = 0,
---         wanderTimer = love.math.random(4,8),
---         attackTimer = 0,
---         hurtTimer = 0,
---         scanTimer = love.math.random(0, 0.5),
---         team = color,
---         index = #g.doods + 1,
---         body = body,
---         bodyX = bodyX,
---         bodyY = bodyY,
---         scale = scale,
---         spriteW = spriteW,
---         spriteH = spriteH,
---         collisionW = collisionW,
---         collisionH = collisionH,
---         collisionRadius = collisionRadius,
---         collisionOffsetY = collisionOffsetY,
---         shape = shape,
---         fixture = fixture,
---         stats = {
---             toughness = M.DEFAULTS.TOUGHNESS,
---             damage = M.DEFAULTS.DAMAGE,
---             moveSpeed = M.DEFAULTS.MOVE_SPEED,
---         },
---     }
---     dood.name = "Dood "..tostring(dood.index)
---     M.getDoodBox(dood)
---     table.insert(g.doods, dood)
---     table.insert(g.players[dood.ownerId].squads[dood.squadId].doodIds, dood.index)
-
---     return dood.index
--- end
 
 return M

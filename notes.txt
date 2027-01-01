@@ -1,1 +1,12 @@
 -- notes
+
+-- if game lags/sutters on group move commands:
+Yes. The likely cause is a burst of pathfinding on the same frame when you give a group a move order.
+
+The right-click handler assigns the same destination to every selected dood and clears each route in mouse.lua:193. During the next update, each dood reaches Movement.moveTo; because its route is empty, it calls g.navigation:shortest_path(...) in movement.lua:41. Those calls happen one after another in the game’s update loop. The pathfinder searches the navmesh for each call, and the map has well over 100 polygons. So a large group can trigger many expensive searches at once.
+
+A low-risk fix: queue route requests and limit how many are processed per update, for example 2–4 paths per frame. Doods without a route wait briefly, then start moving as their route is ready. This should reduce the visible hitch while preserving the existing pathfinding behavior. It spreads the work out; it does not reduce the total work, and it may make the group start moving in a slight stagger.
+
+For a larger CPU reduction, profile first, then consider optimizing inside the navigation layer. The group members share a destination, but have different starting positions, so reusing one complete path for everyone is not automatically correct. A more principled reuse would cache the polygon corridor for doods starting in the same navmesh polygon and heading to the same goal polygon, while still calculating each dood’s route points separately.
+
+To confirm the diagnosis, temporarily count or time shortest_path calls during one large group order. Then compare orders of increasing size. If the hitch grows with the number of selected doods and those calls cluster in one update, the request queue is a good first improvement. I’d leave route following and movement behavior alone until that is verified.

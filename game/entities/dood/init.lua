@@ -1,10 +1,9 @@
-local doodAnimations = require "game/entities/dood/animations"
+local DoodAnimations = require "game.entities.dood.animations"
+local DoodGeometry = require "game.entities.dood.geometry"
 
 local COLLISION_RADIUS_RATIO = 0.1
-local NAVIGATION_MARGIN = 2
 
 local DEFAULTS = {
-    SCALE = 2,
     DAMAGE = 10,
     HP = 100,
     MOVE_SPEED = 75,
@@ -23,20 +22,15 @@ end
 
 local M = {}
 
-function M.getNavigationClearance(color, scale)
-    local spriteW = doodAnimations[color].idle.down:getDimensions()
-    return spriteW * (scale or DEFAULTS.SCALE) * COLLISION_RADIUS_RATIO + NAVIGATION_MARGIN
-end
-
-function M.newDood(x, y, color, g, ownerId, squadId)
+function M.new(x, y, color, g, ownerId, squadId)
     local animations = {
-        idle = cloneAnimationSet(doodAnimations[color].idle),
-        walk = cloneAnimationSet(doodAnimations[color].walk),
-        hurt = cloneAnimationSet(doodAnimations[color].hurt),
-        death = cloneAnimationSet(doodAnimations[color].death),
+        idle = cloneAnimationSet(DoodAnimations[color].idle),
+        walk = cloneAnimationSet(DoodAnimations[color].walk),
+        hurt = cloneAnimationSet(DoodAnimations[color].hurt),
+        death = cloneAnimationSet(DoodAnimations[color].death),
     }
 
-    local scale = DEFAULTS.SCALE
+    local scale = 2
     local spriteW, spriteH = animations.idle.down:getDimensions()
     local spriteX, spriteY = x - spriteW / 2 * scale, y - spriteH / 2 * scale
 
@@ -90,13 +84,12 @@ function M.newDood(x, y, color, g, ownerId, squadId)
         shape = shape,
         fixture = fixture,
         stats = {
-            toughness = DEFAULTS.TOUGHNESS,
             damage = DEFAULTS.DAMAGE,
-            moveSpeed = DEFAULTS.MOVE_SPEED,
+            move_speed = DEFAULTS.MOVE_SPEED,
         },
     }
     dood.name = "Dood "..tostring(dood.index)
-    M.getDoodBox(dood)
+    DoodGeometry.getBox(dood)
     table.insert(g.doods, dood)
     table.insert(g.players[dood.ownerId].squads[dood.squadId].doodIds, dood.index)
 

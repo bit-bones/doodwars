@@ -1,12 +1,13 @@
 local game = {}
 
-local Gamestate = require "libs/hump/gamestate"
-local cam = require "libs/hump/camera"
+local Gamestate = require "libs.hump.gamestate"
+local cam = require "libs.hump.camera"
 
-local worldSetup = require "world/setup"
+local worldSetup = require "world.setup"
 local world = require "rendering/world"
 local depth = require "rendering/depth"
 local debug = require "rendering/debug"
+local dood_entity = require "game.entities.dood"
 local dood = require "dood"
 local keyboard = require "keyboard"
 local mouse = require "mouse"
@@ -85,7 +86,7 @@ function game:enter(previous, settings)
                         label = "+",
                     },
                 }
-                dood.newDood(spawn.x, spawn.y, player.team, self.data, player.id, 1)
+                dood_entity.new(spawn.x, spawn.y, player.team, self.data, player.id, 1)
 
                 if player.type == "You" then
                     self.data.localPlayer = player

@@ -1,5 +1,5 @@
 local mouse = require "mouse"
-local Gamestate = require "libs/hump/gamestate"
+local Gamestate = require "libs.hump.gamestate"
 local ui = require "ui"
 local graphics = require "graphics"
 local colors = graphics.colors

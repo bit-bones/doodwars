@@ -1,5 +1,5 @@
 require "debug-helpers"
-local Gamestate = require "libs/hump/gamestate"
+local Gamestate = require "libs.hump.gamestate"
 local menu = require "states.menu"
 local graphics = require "graphics"
 

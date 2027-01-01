@@ -1,4 +1,4 @@
-local Gamestate = require "libs/hump/gamestate"
+local Gamestate = require "libs.hump.gamestate"
 local pause = require "states.pause"
 local dood = require "dood"
 local graphics = require "graphics"
@@ -45,11 +45,11 @@ M.keymap = {
             end
             if color then
                 if g.gamemode == "Sandbox" then
-                    dood.newDood(g.input.mouseWorldX, g.input.mouseWorldY, color, g, 1, colorId)
+                    dood_entity.new(g.input.mouseWorldX, g.input.mouseWorldY, color, g, 1, colorId)
                 else
                     for _, player in ipairs(g.players) do
                         if player.team == color and player.type ~= "Empty" then
-                            dood.newDood(g.input.mouseWorldX, g.input.mouseWorldY, color, g, colorId, 1)
+                            dood_entity.new(g.input.mouseWorldX, g.input.mouseWorldY, color, g, colorId, 1)
                         end
                     end
                 end

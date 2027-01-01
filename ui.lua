@@ -1,4 +1,4 @@
-local Gamestate = require "libs/hump/gamestate"
+local Gamestate = require "libs.hump.gamestate"
 local graphics = require "graphics"
 local fonts = graphics.fonts
 local fontHeights = graphics.fontHeights
